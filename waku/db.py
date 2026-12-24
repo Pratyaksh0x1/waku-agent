@@ -125,12 +125,9 @@ CREATE TABLE IF NOT EXISTS timers (
     status TEXT NOT NULL DEFAULT 'pending',  -- pending | fired | cancelled
     -- Spec 033. A repeating timer stays pending, and the loop moves due_at to
     -- the next occurrence each time it fires.
-    repeat TEXT NOT NULL DEFAULT '',         -- '' | daily | weekdays | weekly | monthly
+    repeat TEXT NOT NULL DEFAULT '',         -- '' | daily | weekdays
     local_time TEXT NOT NULL DEFAULT '',     -- the time on the clock, "09:00"
-    zone TEXT NOT NULL DEFAULT '',           -- "Europe/Madrid", or "+01:00"
-    -- Spec 053. The local date of the first occurrence, "2027-01-28": a weekly
-    -- timer repeats on its weekday, a monthly timer on its day of the month.
-    anchor TEXT NOT NULL DEFAULT ''
+    zone TEXT NOT NULL DEFAULT ''            -- "Europe/Madrid", or "+01:00"
 );
 CREATE INDEX IF NOT EXISTS timers_due ON timers(status, due_at);
 
@@ -187,10 +184,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     if "scope" not in facts_cols:
         conn.execute("ALTER TABLE facts ADD COLUMN scope TEXT DEFAULT 'global'")
         conn.commit()
-    # Specs 033 and 053. A timer set before these columns existed fires once,
-    # as before, and a daily timer set before `anchor` existed needs none.
+    # Spec 033. A timer set before these columns existed fires once, as before.
     timer_cols = {r[1] for r in conn.execute("PRAGMA table_info(timers)").fetchall()}
-    for column in ("repeat", "local_time", "zone", "anchor"):
+    for column in ("repeat", "local_time", "zone"):
         if column not in timer_cols:
             conn.execute(f"ALTER TABLE timers ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
             conn.commit()
