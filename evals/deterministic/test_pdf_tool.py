@@ -127,6 +127,38 @@ def test_image_only_page_has_no_readable_text(tmp_path):
     assert "Cover" in mixed and "no readable text" in mixed
 
 
+def test_blank_first_pages_name_total_and_next_range(tmp_path):
+    path = _write(tmp_path, "blank-first.pdf",
+                  _pdf_bytes(["", "", "", "", "", "Readable sixth page"],
+                             image_pages={0, 1, 2, 3, 4}))
+    result = pdf.read_pdf(str(path), first_page=1, last_page=5)
+    assert "Pages 1–5" in result and "no readable text" in result
+    assert "The file has 6 pages" in result
+    assert "ask for pages 6–6" in result
+    assert "Readable sixth page" in pdf.read_pdf(str(path), first_page=6, last_page=6)
+    # A blank range at the end of the file names no next range.
+    all_blank = _write(tmp_path, "all-blank.pdf",
+                       _pdf_bytes(["", ""], image_pages={0, 1}))
+    end = pdf.read_pdf(str(all_blank), first_page=1, last_page=2)
+    assert "Pages 1–2" in end and "The file has 2 pages." in end
+    assert "ask for pages" not in end
+    single = pdf.read_pdf(str(path), first_page=1, last_page=1)
+    assert "Page 1" in single and "The file has 6 pages" in single
+    assert "ask for pages 2–6" in single
+
+
+def test_blank_tail_pages_advance_the_continuation(tmp_path):
+    path = _write(tmp_path, "blank-tail.pdf",
+                  _pdf_bytes(["Alpha one", "", "", "Gamma four"],
+                             image_pages={1, 2}))
+    result = pdf.read_pdf(str(path), first_page=1, last_page=3)
+    assert "Alpha one" in result and "Gamma four" not in result
+    assert "pages 1–3 of 4" in result
+    assert "page 2, 3 had no readable text" in result
+    # Pages 2-3 were already inspected, so continuation starts at page 4.
+    assert "ask for pages 4–4" in result
+
+
 def test_windows_paths_quotes_tilde_and_uppercase_pdf(tmp_path, monkeypatch):
     assert str(pdf._normalize_path('"C:\\Users\\ada\\report.pdf"')) == "C:\\Users\\ada\\report.pdf"
     monkeypatch.setenv("HOME", str(tmp_path))

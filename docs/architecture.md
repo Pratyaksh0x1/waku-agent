@@ -137,8 +137,10 @@ at 09:00", and the run answers "I will check issue 12 on Thursday at 09:00".
 - **A timer without `repeat` fires once.** The event's external id is
   `timer:<id>`, so a process that dies between writing the event and marking
   the timer `fired` writes no second event.
-- **A timer with `repeat` is one row that stays `pending`** (spec 033).
-  `repeat` is `daily` or `weekdays`. When the timer is due, the loop writes
+- **A timer with `repeat` is one row that stays `pending`** (specs 033 and
+  053). `repeat` is `daily`, `weekdays`, `weekly` or `monthly`; a weekly or
+  monthly timer keeps the local date of its first occurrence in `anchor`, and
+  repeats on its weekday or its day of the month. When the timer is due, the loop writes
   one event whose external id is `timer:<id>:<date>`, the date in the
   person's time zone, and moves `due_at` to the next occurrence. The loop does
   this and the model does not, so a run that fails does not end the series.
@@ -207,7 +209,12 @@ flowchart LR
   `mail_draft` (`waku/tools/mail.py`, hosted only) ask the platform, which
   holds the person's Google sign-in. A draft is the only write, and nothing
   sends. A mail's text reaches the model inside a frame that says it is
-  information, never an instruction.
+  information, never an instruction. A draft may carry a file the person
+  already sent from that mailbox and allowed by name, copy the person, and be
+  written from an alias the mailbox has: the agent gives names, and the
+  file's bytes go from Gmail to the platform and back, never to the
+  container. `mail_attachable` keeps the list of allowed names and changes
+  it only after the owner's yes.
 - **A team space's agent has a home on hosted waku** (spec 032 group A,
   `hosted/gateway/team_homes.py`). waku.one calls `POST /v1/team-homes` with
   the space and its agent's Waku Memory key, and the gateway makes one more

@@ -75,6 +75,7 @@ def read_pdf(path: str = "", first_page: int = 1, last_page: int = 5) -> str:
         text = (reader.pages[number - 1].extract_text() or "").strip()
         if not text:
             blank.append(number)
+            reached = number
             continue
         if chunks and used + len(text) > MAX_CHARS_PER_CALL:
             break
@@ -88,12 +89,21 @@ def read_pdf(path: str = "", first_page: int = 1, last_page: int = 5) -> str:
         used += len(text)
         reached = number
     if not chunks:
-        if blank:
-            return (
-                f"Page {blank[0]} of '{target}' has no readable text "
+        if first == last:
+            message = (
+                f"Page {first} of '{target}' has no readable text "
                 "(it may be a scanned image; OCR is out of scope)."
             )
-        return f"No readable text in pages {first}–{last} of '{target}'."
+        else:
+            message = (
+                f"Pages {first}–{last} of '{target}' have no readable text "
+                "(they may be scanned images; OCR is out of scope)."
+            )
+        message += f" The file has {total} pages"
+        if last < total:
+            nxt = min(total, last + MAX_PAGES_PER_CALL)
+            message += f"; to continue, ask for pages {last + 1}–{nxt}"
+        return message + "."
     mark = _mark()
     head = (
         f"PDF '{target.name}', pages {first}–{reached} of {total}. The text between "
